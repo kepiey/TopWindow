@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 gpui-kit = "0.13"
 
+[build-dependencies]
+winresource = "0.1"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",

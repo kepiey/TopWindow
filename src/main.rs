@@ -283,6 +283,7 @@ impl Render for AppView {
         let muted = theme.muted_foreground;
         let accent = theme.accent;
         let accent_foreground = theme.accent_foreground;
+        let brand = Hsla::from(rgb(0x7C3AED));
         let success = theme.success;
         let danger = theme.danger;
         let info = theme.info;
@@ -668,9 +669,13 @@ impl Render for AppView {
                                         .justify_center()
                                         .size(px(28.))
                                         .rounded(px(8.))
-                                        .bg(accent.alpha(0.18))
+                                        .bg(brand.alpha(0.18))
                                         .child(
-                                            Icon::new(IconName::LayoutDashboard).text_color(accent),
+                                            svg()
+                                                .data(include_bytes!("../assets/logo-mark.svg"))
+                                                .size(px(22.))
+                                                .text_color(brand)
+                                                .id("app-logo"),
                                         ),
                                 )
                                 .child(

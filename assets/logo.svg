@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="0.5" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F5F3FF"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- 后置窗口：表示多窗口管理 -->
+  <g opacity="0.55">
+    <rect x="182" y="86" width="246" height="196" rx="26"
+          fill="#FFFFFF" fill-opacity="0.28"
+          stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="12"/>
+    <path d="M182 126 a26 26 0 0 1 26 -26 h194 a26 26 0 0 1 26 26 v18 h-246 z"
+          fill="#FFFFFF" fill-opacity="0.35"/>
+  </g>
+
+  <!-- 前置窗口 -->
+  <rect x="78" y="188" width="284" height="238" rx="28" fill="url(#card)"/>
+  <path d="M78 216 a28 28 0 0 1 28 -28 h228 a28 28 0 0 1 28 28 v24 H78 z" fill="#EDE9FE"/>
+  <circle cx="112" cy="216" r="8" fill="#8B5CF6"/>
+  <circle cx="140" cy="216" r="8" fill="#6366F1"/>
+  <circle cx="168" cy="216" r="8" fill="#3B82F6"/>
+
+  <!-- 向上箭头：表示置顶 -->
+  <path d="M176 344 L220 296 Q232 283 244 296 L288 344"
+        fill="none" stroke="#6D28D9" stroke-width="30"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 后置窗口只保留可见的上边与右边，避免被前置窗口遮挡的部分透出 -->
+  <path d="M198 68 H394 Q424 68 424 98 V254 Q424 284 394 284 H372 M198 68 Q168 68 168 98 V168"
+        fill="none" stroke="#000" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 前置窗口 -->
+  <rect x="76" y="168" width="296" height="256" rx="32"
+        fill="none" stroke="#000" stroke-width="30"/>
+  <circle cx="124" cy="226" r="12" fill="#000"/>
+  <circle cx="166" cy="226" r="12" fill="#000"/>
+  <circle cx="208" cy="226" r="12" fill="#000"/>
+
+  <!-- 向上箭头：置顶 -->
+  <path d="M176 356 L232 300 L288 356"
+        fill="none" stroke="#000" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
