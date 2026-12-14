@@ -4,7 +4,13 @@ mod windows;
 
 use std::path::PathBuf;
 
-use windows::{WindowInfo, list_windows, set_bounds, set_topmost};
+use std::time::{Duration, Instant};
+
+use windows::{
+    WindowInfo, is_key_down, list_windows, pick_window_at_cursor, set_bounds, set_cross_cursor,
+    set_topmost,
+};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LBUTTON};
 
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::{
@@ -76,6 +82,9 @@ struct AppView {
     width_input: Entity<InputState>,
     height_input: Entity<InputState>,
     notice: Option<(NoticeKind, String)>,
+    picking: bool,
+    pick_started: Option<Instant>,
+    pick_mouse_down: bool,
     _search_subscription: Subscription,
     _appearance_subscription: Option<Subscription>,
 }
@@ -117,6 +126,9 @@ impl AppView {
             width_input,
             height_input,
             notice: None,
+            picking: false,
+            pick_started: None,
+            pick_mouse_down: false,
             _search_subscription: search_subscription,
             _appearance_subscription: None,
         };
@@ -313,6 +325,49 @@ impl AppView {
         }
     }
 
+    fn start_picking(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        if self.picking {
+            return;
+        }
+        self.picking = true;
+        self.pick_started = Some(Instant::now());
+        self.pick_mouse_down = false;
+        self.set_notice(NoticeKind::Info, "拾取中：点击目标窗口，Esc 取消", cx);
+    }
+
+    fn dispatch_pick_result(
+        &self,
+        hwnd: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let handle = window.window_handle();
+        let view = cx.weak_entity();
+        cx.spawn(async move |_, cx| {
+            let _ = handle.update(cx, |_, window, cx| {
+                let _ = view.update(cx, |this, cx| this.finish_picking(hwnd, window, cx));
+            });
+        })
+        .detach();
+    }
+
+    fn finish_picking(&mut self, hwnd: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        self.picking = false;
+        match hwnd {
+            Some(hwnd) => {
+                self.refresh(window, cx);
+                if let Some(target) = self.windows.iter().find(|item| item.hwnd == hwnd) {
+                    let title = target.title.clone();
+                    self.select_window(hwnd, window, cx);
+                    self.set_notice(NoticeKind::Success, format!("已拾取窗口：{title}"), cx);
+                } else {
+                    self.set_notice(NoticeKind::Error, "无法拾取该窗口", cx);
+                }
+            }
+            None => self.set_notice(NoticeKind::Info, "已取消拾取", cx),
+        }
+    }
+
     fn save_custom_presets(&self) {
         let path = presets_path();
         if let Some(parent) = path.parent() {
@@ -400,7 +455,26 @@ impl AppView {
 }
 
 impl Render for AppView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.picking {
+            set_cross_cursor();
+            let down = is_key_down(VK_LBUTTON);
+            let armed = self
+                .pick_started
+                .is_some_and(|started| started.elapsed() >= Duration::from_millis(400));
+            if down && !self.pick_mouse_down && armed {
+                self.pick_mouse_down = true;
+                self.picking = false;
+                self.dispatch_pick_result(pick_window_at_cursor(), window, cx);
+            } else if !down {
+                self.pick_mouse_down = false;
+            }
+            if self.picking && is_key_down(VK_ESCAPE) {
+                self.picking = false;
+                self.dispatch_pick_result(None, window, cx);
+            }
+        }
+
         let theme = cx.theme();
         let background = theme.background;
         let popover = theme.popover;
@@ -914,10 +988,35 @@ impl Render for AppView {
                                                         ),
                                                 )
                                                 .child(
-                                                    div()
-                                                        .text_xs()
-                                                        .text_color(muted)
-                                                        .child(format!("{} 项", visible_count)),
+                                                    h_flex()
+                                                        .items_center()
+                                                        .gap_2()
+                                                        .child(
+                                                            div()
+                                                                .text_xs()
+                                                                .text_color(muted)
+                                                                .child(format!("{} 项", visible_count)),
+                                                        )
+                                                        .child(
+                                                            Button::new("pick-window")
+                                                                .icon(IconName::Eye)
+                                                                .label(if self.picking {
+                                                                    "拾取中"
+                                                                } else {
+                                                                    "拾取窗口"
+                                                                })
+                                                                .compact()
+                                                                .tooltip(
+                                                                    "点击后在屏幕上点选要管理的窗口，Esc 取消",
+                                                                )
+                                                                .on_click(cx.listener(
+                                                                    |this, _, window, cx| {
+                                                                        this.start_picking(
+                                                                            window, cx,
+                                                                        );
+                                                                    },
+                                                                )),
+                                                        ),
                                                 ),
                                         )
                                         .child(

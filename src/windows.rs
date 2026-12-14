@@ -2,14 +2,17 @@ use std::ffi::c_void;
 use std::io;
 use std::path::Path;
 
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId,
+    EnumWindows, GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW,
+    GetWindowRect,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IDC_CROSS, LoadCursorW,
+    SetCursor, WindowFromPoint,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsWindowVisible, SWP_NOACTIVATE,
@@ -207,6 +210,42 @@ fn process_name(pid: u32) -> String {
             .map(|name| name.to_string_lossy().into_owned())
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| format!("PID {pid}"))
+    }
+}
+
+fn window_from_point(point: POINT) -> Option<usize> {
+    let hwnd = unsafe { WindowFromPoint(point) };
+    if hwnd.is_null() {
+        return None;
+    }
+    let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
+    let root = if root.is_null() { hwnd } else { root };
+    if unsafe { IsWindowVisible(root) } == 0 || unsafe { GetWindowTextLengthW(root) } <= 0 {
+        return None;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(root, &mut pid) };
+    if pid == unsafe { GetCurrentProcessId() } {
+        return None;
+    }
+    Some(root as usize)
+}
+
+pub fn pick_window_at_cursor() -> Option<usize> {
+    let mut point = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut point) } == 0 {
+        return None;
+    }
+    window_from_point(point)
+}
+
+pub fn is_key_down(key: u16) -> bool {
+    unsafe { (GetAsyncKeyState(key as i32) as u16) & 0x8000 != 0 }
+}
+
+pub fn set_cross_cursor() {
+    unsafe {
+        SetCursor(LoadCursorW(std::ptr::null_mut(), IDC_CROSS));
     }
 }
 
