@@ -1,0 +1,216 @@
+use std::ffi::c_void;
+use std::io;
+use std::path::Path;
+
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT};
+use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+use windows_sys::Win32::System::Threading::{
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, GetWindowThreadProcessId,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsWindowVisible, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, WS_EX_TOPMOST,
+};
+use windows_sys::core::PWSTR;
+
+#[derive(Clone, Debug)]
+pub struct WindowInfo {
+    pub hwnd: usize,
+    pub pid: u32,
+    pub title: String,
+    pub process: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub topmost: bool,
+    pub foreground: bool,
+}
+
+pub fn list_windows() -> Vec<WindowInfo> {
+    let mut windows: Vec<WindowInfo> = Vec::new();
+    let current_pid = unsafe { GetCurrentProcessId() };
+    let foreground = unsafe { GetForegroundWindow() } as usize;
+
+    unsafe {
+        EnumWindows(
+            Some(collect_window),
+            &mut windows as *mut Vec<WindowInfo> as LPARAM,
+        );
+    }
+
+    windows.retain(|window| window.pid != current_pid);
+    for window in &mut windows {
+        window.foreground = window.hwnd == foreground;
+    }
+    windows.sort_by(|a, b| {
+        b.topmost
+            .cmp(&a.topmost)
+            .then_with(|| b.foreground.cmp(&a.foreground))
+            .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+    });
+
+    windows
+}
+
+pub fn set_topmost(hwnd: usize, topmost: bool) -> Result<(), String> {
+    let insert_after = if topmost {
+        HWND_TOPMOST
+    } else {
+        HWND_NOTOPMOST
+    };
+    let ok = unsafe {
+        SetWindowPos(
+            hwnd as HWND,
+            insert_after,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        )
+    };
+
+    if ok == 0 {
+        Err(operation_error("设置窗口置顶状态"))
+    } else {
+        Ok(())
+    }
+}
+
+pub fn set_bounds(hwnd: usize, x: i32, y: i32, width: i32, height: i32) -> Result<(), String> {
+    if width <= 0 || height <= 0 {
+        return Err("宽度和高度必须大于 0".to_string());
+    }
+
+    let ok = unsafe {
+        SetWindowPos(
+            hwnd as HWND,
+            HWND_TOP,
+            x,
+            y,
+            width,
+            height,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+    };
+
+    if ok == 0 {
+        Err(operation_error("设置窗口位置和尺寸"))
+    } else {
+        Ok(())
+    }
+}
+
+unsafe extern "system" fn collect_window(hwnd: HWND, lparam: LPARAM) -> i32 {
+    let windows = unsafe { &mut *(lparam as *mut Vec<WindowInfo>) };
+
+    if unsafe { IsWindowVisible(hwnd) == 0 } {
+        return 1;
+    }
+
+    let Some(title) = (unsafe { window_title(hwnd) }) else {
+        return 1;
+    };
+
+    let Some(rect) = (unsafe { window_rect(hwnd) }) else {
+        return 1;
+    };
+
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    if width <= 0 || height <= 0 {
+        return 1;
+    }
+
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+    if pid == 0 {
+        return 1;
+    }
+
+    let style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+
+    windows.push(WindowInfo {
+        hwnd: hwnd as usize,
+        pid,
+        title,
+        process: process_name(pid),
+        x: rect.left,
+        y: rect.top,
+        width,
+        height,
+        topmost: style & WS_EX_TOPMOST as isize != 0,
+        foreground: false,
+    });
+
+    1
+}
+
+unsafe fn window_title(hwnd: HWND) -> Option<String> {
+    let length = unsafe { GetWindowTextLengthW(hwnd) };
+    if length <= 0 {
+        return None;
+    }
+
+    let mut buffer = vec![0u16; length as usize + 1];
+    let read = unsafe { GetWindowTextW(hwnd, buffer.as_mut_ptr(), buffer.len() as i32) };
+    if read <= 0 {
+        return None;
+    }
+
+    Some(String::from_utf16_lossy(&buffer[..read as usize]))
+}
+
+unsafe fn window_rect(hwnd: HWND) -> Option<RECT> {
+    let mut rect = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    if unsafe { GetWindowRect(hwnd, &mut rect) } == 0 {
+        return None;
+    }
+
+    Some(rect)
+}
+
+fn process_name(pid: u32) -> String {
+    unsafe {
+        let handle: HANDLE = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() || handle == usize::MAX as *mut c_void {
+            return format!("PID {pid}");
+        }
+
+        let mut buffer = [0u16; 260];
+        let mut length = buffer.len() as u32;
+        let ok = QueryFullProcessImageNameW(
+            handle,
+            PROCESS_NAME_WIN32,
+            buffer.as_mut_ptr() as PWSTR,
+            &mut length,
+        );
+        CloseHandle(handle);
+
+        if ok == 0 || length == 0 || length > buffer.len() as u32 {
+            return format!("PID {pid}");
+        }
+
+        let path = String::from_utf16_lossy(&buffer[..length as usize]);
+        Path::new(&path)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| format!("PID {pid}"))
+    }
+}
+
+fn operation_error(action: &str) -> String {
+    let error = io::Error::last_os_error();
+    format!("{action}失败：{}", error)
+}
