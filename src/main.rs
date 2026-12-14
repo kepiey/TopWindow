@@ -1,3 +1,5 @@
+#![windows_subsystem = "windows"]
+
 mod windows;
 
 use windows::{WindowInfo, list_windows, set_bounds, set_topmost};
@@ -686,7 +688,7 @@ impl Render for AppView {
                                                 .text_sm()
                                                 .font_medium()
                                                 .text_color(foreground)
-                                                .child("窗口管家"),
+                                                .child("TopWindow"),
                                         )
                                         .child(
                                             div()
