@@ -1,5 +1,5 @@
 [package]
-name = "topwindow"
+name = "TopWindow"
 version = "0.1.0"
 edition = "2024"
 

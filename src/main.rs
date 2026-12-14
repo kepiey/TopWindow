@@ -387,7 +387,7 @@ impl AppView {
             .gap_1()
             .child(div().text_xs().text_color(muted).child(label))
             .child(
-                div().w(px(136.)).child(
+                div().w(px(120.)).child(
                     NumberInput::new(state)
                         .small()
                         .accessibility_label(label)
@@ -529,15 +529,15 @@ impl Render for AppView {
             let hwnd = window.hwnd;
 
             v_flex()
-                .gap_4()
+                .gap_3()
                 .child(
                     div()
                         .rounded(px(12.))
                         .border_1()
                         .border_color(border)
                         .bg(popover)
-                        .p_5()
-                        .gap_4()
+                        .p_4()
+                        .gap_3()
                         .child(
                             h_flex()
                                 .items_start()
@@ -603,8 +603,8 @@ impl Render for AppView {
                         .border_1()
                         .border_color(border)
                         .bg(popover)
-                        .p_5()
-                        .gap_4()
+                        .p_4()
+                        .gap_3()
                         .child(
                             h_flex()
                                 .items_center()
@@ -656,6 +656,7 @@ impl Render for AppView {
                                 .label("应用尺寸")
                                 .outline()
                                 .w_full()
+                                .mt_2()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.apply_bounds(window, cx);
                                 })),
@@ -667,7 +668,7 @@ impl Render for AppView {
                         .border_1()
                         .border_color(border)
                         .bg(popover)
-                        .p_5()
+                        .p_4()
                         .gap_3()
                         .child(
                             h_flex()
@@ -813,21 +814,11 @@ impl Render for AppView {
                                         ),
                                 )
                                 .child(
-                                    v_flex()
-                                        .gap_0()
-                                        .child(
-                                            div()
-                                                .text_sm()
-                                                .font_medium()
-                                                .text_color(foreground)
-                                                .child("TopWindow"),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(muted)
-                                                .child("置顶与尺寸管理"),
-                                        ),
+                                    div()
+                                        .text_sm()
+                                        .font_medium()
+                                        .text_color(foreground)
+                                        .child("TopWindow"),
                                 ),
                         )
                         .child(
@@ -882,14 +873,14 @@ impl Render for AppView {
                 ),
             )
             .child(
-                div().flex_1().min_h_0().p_5().child(
+                div().flex_1().min_h_0().p_4().child(
                     h_flex()
                         .size_full()
                         .items_start()
-                        .gap_5()
+                        .gap_4()
                         .child(
                             v_flex()
-                                .w(px(420.))
+                                .w(px(350.))
                                 .flex_shrink_0()
                                 .h_full()
                                 .gap_3()
@@ -988,9 +979,9 @@ fn main() {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
                     origin: point(px(80.), px(60.)),
-                    size: size(px(1200.), px(780.)),
+                    size: size(px(1040.), px(700.)),
                 })),
-                window_min_size: Some(size(px(980.), px(650.))),
+                window_min_size: Some(size(px(980.), px(600.))),
                 ..TitleBar::window_options()
             };
 
