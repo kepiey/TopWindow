@@ -2,6 +2,8 @@
 
 mod windows;
 
+use std::path::PathBuf;
+
 use windows::{WindowInfo, list_windows, set_bounds, set_topmost};
 
 use gpui_kit::base::StyledExt as _;
@@ -15,6 +17,29 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+
+const BUILTIN_PRESETS: [(i32, i32); 4] = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080)];
+
+fn presets_path() -> PathBuf {
+    let root = std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."));
+    root.join("TopWindow").join("presets.txt")
+}
+
+fn load_custom_presets() -> Vec<(i32, i32)> {
+    let Ok(text) = std::fs::read_to_string(presets_path()) else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(|line| {
+            let (width, height) = line.trim().split_once('x')?;
+            let width = width.parse::<i32>().ok()?;
+            let height = height.parse::<i32>().ok()?;
+            (width > 0 && height > 0).then_some((width, height))
+        })
+        .collect()
+}
 
 #[derive(Clone, Copy)]
 enum NoticeKind {
@@ -42,6 +67,7 @@ impl AppTheme {
 
 struct AppView {
     windows: Vec<WindowInfo>,
+    custom_presets: Vec<(i32, i32)>,
     theme_mode: AppTheme,
     selected_hwnd: Option<usize>,
     search: Entity<InputState>,
@@ -82,6 +108,7 @@ impl AppView {
         let selected_hwnd = windows.first().map(|window| window.hwnd);
         let mut this = Self {
             windows,
+            custom_presets: load_custom_presets(),
             theme_mode: AppTheme::Auto,
             selected_hwnd,
             search,
@@ -284,6 +311,64 @@ impl AppView {
             }
             Err(error) => self.set_notice(NoticeKind::Error, error, cx),
         }
+    }
+
+    fn save_custom_presets(&self) {
+        let path = presets_path();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let text = self
+            .custom_presets
+            .iter()
+            .map(|(width, height)| format!("{width}x{height}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let _ = std::fs::write(path, text);
+    }
+
+    fn add_current_preset(&mut self, cx: &mut Context<Self>) {
+        let width = match Self::read_number(&self.width_input, "宽度", cx) {
+            Ok(value) => value,
+            Err(error) => {
+                self.set_notice(NoticeKind::Error, error, cx);
+                return;
+            }
+        };
+        let height = match Self::read_number(&self.height_input, "高度", cx) {
+            Ok(value) => value,
+            Err(error) => {
+                self.set_notice(NoticeKind::Error, error, cx);
+                return;
+            }
+        };
+        if width <= 0 || height <= 0 {
+            self.set_notice(NoticeKind::Error, "宽度和高度必须大于 0", cx);
+            return;
+        }
+        if BUILTIN_PRESETS.contains(&(width, height))
+            || self.custom_presets.contains(&(width, height))
+        {
+            self.set_notice(NoticeKind::Info, "该尺寸已在常用尺寸中", cx);
+            return;
+        }
+        self.custom_presets.push((width, height));
+        self.save_custom_presets();
+        self.set_notice(
+            NoticeKind::Success,
+            format!("已添加自定义尺寸 {width} × {height}"),
+            cx,
+        );
+    }
+
+    fn remove_preset(&mut self, preset: (i32, i32), cx: &mut Context<Self>) {
+        self.custom_presets.retain(|item| *item != preset);
+        self.save_custom_presets();
+        self.set_notice(
+            NoticeKind::Info,
+            format!("已删除自定义尺寸 {} × {}", preset.0, preset.1),
+            cx,
+        );
     }
 
     fn set_notice(&mut self, kind: NoticeKind, message: impl Into<String>, cx: &mut Context<Self>) {
@@ -604,36 +689,50 @@ impl Render for AppView {
                         .child(
                             h_flex()
                                 .gap_2()
-                                .child(
-                                    Button::new("preset-720p")
-                                        .label("1280 × 720")
+                                .flex_wrap()
+                                .children(BUILTIN_PRESETS.into_iter().map(|preset| {
+                                    Button::new(format!("preset-{}-{}", preset.0, preset.1))
+                                        .label(format!("{} × {}", preset.0, preset.1))
                                         .compact()
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.apply_preset((1280, 720), window, cx);
-                                        })),
-                                )
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.apply_preset(preset, window, cx);
+                                        }))
+                                }))
+                                .children(self.custom_presets.iter().copied().map(|preset| {
+                                    h_flex()
+                                        .gap_1()
+                                        .child(
+                                            Button::new(format!(
+                                                "custom-preset-{}-{}",
+                                                preset.0, preset.1
+                                            ))
+                                            .label(format!("{} × {}", preset.0, preset.1))
+                                            .compact()
+                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                                this.apply_preset(preset, window, cx);
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(format!(
+                                                "remove-preset-{}-{}",
+                                                preset.0, preset.1
+                                            ))
+                                            .icon(IconName::Close)
+                                            .compact()
+                                            .tooltip("删除该自定义尺寸")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.remove_preset(preset, cx);
+                                            })),
+                                        )
+                                }))
                                 .child(
-                                    Button::new("preset-768p")
-                                        .label("1366 × 768")
+                                    Button::new("add-preset")
+                                        .icon(IconName::Plus)
+                                        .label("添加当前尺寸")
                                         .compact()
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.apply_preset((1366, 768), window, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new("preset-900p")
-                                        .label("1600 × 900")
-                                        .compact()
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.apply_preset((1600, 900), window, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new("preset-1080p")
-                                        .label("1920 × 1080")
-                                        .compact()
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.apply_preset((1920, 1080), window, cx);
+                                        .tooltip("把上方输入的宽度和高度添加为常用尺寸")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.add_current_preset(cx);
                                         })),
                                 ),
                         ),
