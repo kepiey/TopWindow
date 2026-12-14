@@ -23,8 +23,26 @@ enum NoticeKind {
     Info,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AppTheme {
+    Auto,
+    Light,
+    Dark,
+}
+
+impl AppTheme {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "跟随系统",
+            Self::Light => "亮色主题",
+            Self::Dark => "暗色主题",
+        }
+    }
+}
+
 struct AppView {
     windows: Vec<WindowInfo>,
+    theme_mode: AppTheme,
     selected_hwnd: Option<usize>,
     search: Entity<InputState>,
     x_input: Entity<InputState>,
@@ -33,6 +51,7 @@ struct AppView {
     height_input: Entity<InputState>,
     notice: Option<(NoticeKind, String)>,
     _search_subscription: Subscription,
+    _appearance_subscription: Option<Subscription>,
 }
 
 impl AppView {
@@ -63,6 +82,7 @@ impl AppView {
         let selected_hwnd = windows.first().map(|window| window.hwnd);
         let mut this = Self {
             windows,
+            theme_mode: AppTheme::Auto,
             selected_hwnd,
             search,
             x_input,
@@ -71,9 +91,30 @@ impl AppView {
             height_input,
             notice: None,
             _search_subscription: search_subscription,
+            _appearance_subscription: None,
         };
         this.select_window(this.selected_hwnd.unwrap_or_default(), window, cx);
+        this.apply_theme(window, cx);
         this
+    }
+
+    fn apply_theme(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let mode = match self.theme_mode {
+            AppTheme::Auto => ThemeMode::from(window.appearance()),
+            AppTheme::Light => ThemeMode::Light,
+            AppTheme::Dark => ThemeMode::Dark,
+        };
+        Theme::change(mode, Some(window), cx);
+    }
+
+    fn cycle_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.theme_mode = match self.theme_mode {
+            AppTheme::Auto => AppTheme::Light,
+            AppTheme::Light => AppTheme::Dark,
+            AppTheme::Dark => AppTheme::Auto,
+        };
+        self.apply_theme(window, cx);
+        self.set_notice(NoticeKind::Info, format!("主题：{}", self.theme_mode.label()), cx);
     }
 
     fn selected_window(&self, cx: &App) -> Option<&WindowInfo> {
@@ -717,6 +758,22 @@ impl Render for AppView {
                                         )),
                                 )
                                 .child(
+                                    Button::new("theme-mode")
+                                        .icon(match self.theme_mode {
+                                            AppTheme::Auto => IconName::Palette,
+                                            AppTheme::Light => IconName::Sun,
+                                            AppTheme::Dark => IconName::Moon,
+                                        })
+                                        .compact()
+                                        .tooltip(format!(
+                                            "主题：{}（点击切换）",
+                                            self.theme_mode.label()
+                                        ))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.cycle_theme(window, cx);
+                                        })),
+                                )
+                                .child(
                                     Button::new("refresh-windows")
                                         .icon(IconName::RefreshCw)
                                         .compact()
@@ -836,7 +893,6 @@ fn main() {
         .with_assets(gpui_kit::assets::Assets)
         .run(|cx| {
             gpui_kit::init(cx);
-            Theme::change(ThemeMode::Dark, None, cx);
 
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
@@ -848,7 +904,17 @@ fn main() {
             };
 
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| AppView::new(window, cx))
+                let view = cx.new(|cx| AppView::new(window, cx));
+                let weak_view = view.downgrade();
+                let appearance_subscription = window.observe_window_appearance(move |window, cx| {
+                    if let Some(view) = weak_view.upgrade() {
+                        view.update(cx, |this, cx| this.apply_theme(window, cx));
+                    }
+                });
+                view.update(cx, |this, _| {
+                    this._appearance_subscription = Some(appearance_subscription);
+                });
+                view
             })
             .detach_and_log_err(cx);
         });
