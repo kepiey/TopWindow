@@ -324,8 +324,6 @@ impl Render for AppView {
         let border = theme.border;
         let foreground = theme.foreground;
         let muted = theme.muted_foreground;
-        let accent = theme.accent;
-        let accent_foreground = theme.accent_foreground;
         let brand = Hsla::from(rgb(0x7C3AED));
         let success = theme.success;
         let danger = theme.danger;
@@ -358,12 +356,12 @@ impl Render for AppView {
                     .rounded(px(10.))
                     .border_1()
                     .border_color(if is_selected {
-                        accent.alpha(0.75)
+                        brand.alpha(0.75)
                     } else {
                         border
                     })
                     .bg(if is_selected {
-                        accent.alpha(0.12)
+                        brand.alpha(0.1)
                     } else {
                         popover.alpha(0.72)
                     })
@@ -384,7 +382,7 @@ impl Render for AppView {
                                     .text_sm()
                                     .font_medium()
                                     .text_color(if is_selected {
-                                        accent_foreground
+                                        brand
                                     } else {
                                         foreground
                                     })
@@ -409,11 +407,11 @@ impl Render for AppView {
                                         this.child(
                                             div()
                                                 .rounded_full()
-                                                .bg(accent.alpha(0.16))
+                                                .bg(brand.alpha(0.14))
                                                 .px_2()
                                                 .py_1()
                                                 .text_xs()
-                                                .text_color(accent)
+                                                .text_color(brand)
                                                 .child("置顶"),
                                         )
                                     }),
@@ -472,7 +470,7 @@ impl Render for AppView {
                                                 .child(
                                                     Icon::new(IconName::WindowMaximize)
                                                         .small()
-                                                        .text_color(accent),
+                                                        .text_color(brand),
                                                 )
                                                 .child(
                                                     div()
@@ -528,7 +526,7 @@ impl Render for AppView {
                             h_flex()
                                 .items_center()
                                 .gap_2()
-                                .child(Icon::new(IconName::ResizeCorner).small().text_color(accent))
+                                .child(Icon::new(IconName::ResizeCorner).small().text_color(brand))
                                 .child(
                                     div()
                                         .text_sm()
@@ -577,7 +575,7 @@ impl Render for AppView {
                             Button::new("apply-bounds")
                                 .icon(IconName::Check)
                                 .label("应用尺寸")
-                                .secondary()
+                                .outline()
                                 .w_full()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.apply_bounds(window, cx);
@@ -599,7 +597,7 @@ impl Render for AppView {
                                 .child(
                                     Icon::new(IconName::LayoutDashboard)
                                         .small()
-                                        .text_color(accent),
+                                        .text_color(brand),
                                 )
                                 .child(
                                     div()
@@ -746,11 +744,11 @@ impl Render for AppView {
                                 .child(
                                     div()
                                         .rounded_full()
-                                        .bg(accent.alpha(0.14))
+                                        .bg(brand.alpha(0.12))
                                         .px_3()
                                         .py_1()
                                         .text_xs()
-                                        .text_color(accent)
+                                        .text_color(brand)
                                         .child(format!(
                                             "{} 个窗口 · {} 个置顶",
                                             self.windows.len(),
@@ -821,7 +819,7 @@ impl Render for AppView {
                                                         .child(
                                                             Icon::new(IconName::Search)
                                                                 .small()
-                                                                .text_color(accent),
+                                                                .text_color(brand),
                                                         )
                                                         .child(
                                                             div()
