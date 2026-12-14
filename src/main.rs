@@ -9,7 +9,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, Theme, ThemeMode, TitleBar,
     button::{Button, ButtonVariants as _},
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{Input, InputEvent, InputState, NumberInput},
     scroll::ScrollableElement as _,
     v_flex,
 };
@@ -58,10 +58,10 @@ impl AppView {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder("搜索窗口标题或进程名..."));
-        let x_input = cx.new(|cx| InputState::new(window, cx).default_value("0"));
-        let y_input = cx.new(|cx| InputState::new(window, cx).default_value("0"));
-        let width_input = cx.new(|cx| InputState::new(window, cx).default_value("0"));
-        let height_input = cx.new(|cx| InputState::new(window, cx).default_value("0"));
+        let x_input = cx.new(|cx| InputState::new(window, cx).default_value("0").step(10.));
+        let y_input = cx.new(|cx| InputState::new(window, cx).default_value("0").step(10.));
+        let width_input = cx.new(|cx| InputState::new(window, cx).default_value("0").step(10.));
+        let height_input = cx.new(|cx| InputState::new(window, cx).default_value("0").step(10.));
 
         let search_subscription = cx.subscribe_in(&search, window, |this, input, event, _, cx| {
             if matches!(event, InputEvent::Change) {
@@ -292,7 +292,6 @@ impl AppView {
     }
 
     fn number_field(
-        id: &'static str,
         label: &'static str,
         state: &Entity<InputState>,
         foreground: Hsla,
@@ -303,11 +302,10 @@ impl AppView {
             .gap_1()
             .child(div().text_xs().text_color(muted).child(label))
             .child(
-                div().w(px(118.)).child(
-                    Input::new(state)
-                        .id(format!("{id}-input"))
+                div().w(px(136.)).child(
+                    NumberInput::new(state)
                         .small()
-                        .aria_label(id)
+                        .accessibility_label(label)
                         .border_1()
                         .border_color(border)
                         .text_color(foreground),
@@ -539,7 +537,6 @@ impl Render for AppView {
                             h_flex()
                                 .gap_3()
                                 .child(Self::number_field(
-                                    "x",
                                     "X",
                                     &self.x_input,
                                     foreground,
@@ -547,7 +544,6 @@ impl Render for AppView {
                                     border,
                                 ))
                                 .child(Self::number_field(
-                                    "y",
                                     "Y",
                                     &self.y_input,
                                     foreground,
@@ -555,7 +551,6 @@ impl Render for AppView {
                                     border,
                                 ))
                                 .child(Self::number_field(
-                                    "width",
                                     "宽度",
                                     &self.width_input,
                                     foreground,
@@ -563,7 +558,6 @@ impl Render for AppView {
                                     border,
                                 ))
                                 .child(Self::number_field(
-                                    "height",
                                     "高度",
                                     &self.height_input,
                                     foreground,
