@@ -17,10 +17,10 @@ jobs:
         include:
           - target: x86_64-pc-windows-gnullvm
             name: x64
-            rustflags: "-C target-cpu=sandybridge"
+            rustflags: "-C target-cpu=sandybridge -C target-feature=+crt-static -C link-arg=-static -C link-arg=-Wno-unused-command-line-argument"
           - target: aarch64-pc-windows-gnullvm
             name: arm64
-            rustflags: "-C target-cpu=cortex-a76"
+            rustflags: "-C target-cpu=cortex-a76 -C target-feature=+crt-static -C link-arg=-static -C link-arg=-Wno-unused-command-line-argument"
 
     steps:
     - uses: actions/checkout@v4
