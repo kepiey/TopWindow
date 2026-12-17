@@ -174,7 +174,6 @@ impl AppView {
     fn set_theme(&mut self, mode: AppTheme, window: &mut Window, cx: &mut Context<Self>) {
         self.theme_mode = mode;
         self.apply_theme(window, cx);
-        self.set_notice(NoticeKind::Info, format!("主题：{}", mode.label()), cx);
     }
 
     fn selected_window(&self, cx: &App) -> Option<&WindowInfo> {
@@ -468,10 +467,12 @@ impl AppView {
         border: Hsla,
     ) -> impl IntoElement {
         v_flex()
+            .flex_1()
+            .min_w(px(120.))
             .gap_1()
             .child(div().text_xs().text_color(muted).child(label))
             .child(
-                div().w(px(120.)).child(
+                div().w_full().child(
                     NumberInput::new(state)
                         .small()
                         .accessibility_label(label)
@@ -514,11 +515,11 @@ impl Render for AppView {
         let danger = theme.danger;
         let info = theme.info;
 
+        let window_width = window.bounds().size.width;
         let visible = self.filtered_windows(cx);
         let visible_count = visible.len();
         let selected_hwnd = self.selected_hwnd;
         let selected = self.selected_window(cx).cloned();
-        let topmost_count = self.windows.iter().filter(|item| item.topmost).count();
         let notice = self.notice.clone();
 
         let window_rows = visible
@@ -537,7 +538,6 @@ impl Render for AppView {
                 );
                 let geometry_tip = geometry.clone();
                 let is_topmost = window.topmost;
-                let is_foreground = window.foreground;
 
                 div()
                     .id(format!("window-row-{hwnd}"))
@@ -588,18 +588,6 @@ impl Render for AppView {
                                 h_flex()
                                     .flex_shrink_0()
                                     .gap_1()
-                                    .when(is_foreground, |this| {
-                                        this.child(
-                                            div()
-                                                .rounded_full()
-                                                .bg(info.alpha(0.16))
-                                                .px_2()
-                                                .py_1()
-                                                .text_xs()
-                                                .text_color(info)
-                                                .child("当前焦点"),
-                                        )
-                                    })
                                     .when(is_topmost, |this| {
                                         this.child(
                                             div()
@@ -661,6 +649,35 @@ impl Render for AppView {
             let hwnd = window.hwnd;
             let detail_tip = format!("{process}  ·  HWND 0x{hwnd:X}");
             let detail_tip_panel = detail_tip.clone();
+            let compact_fields = window_width < px(920.);
+            let field = |label, state| Self::number_field(label, state, foreground, muted, border);
+            let xy = h_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_3()
+                .child(field("X", &self.x_input))
+                .child(field("Y", &self.y_input));
+            let size = h_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_3()
+                .child(field("宽度", &self.width_input))
+                .child(field("高度", &self.height_input));
+            let fields = if compact_fields {
+                v_flex()
+                    .w_full()
+                    .gap_3()
+                    .child(xy)
+                    .child(size)
+                    .into_any_element()
+            } else {
+                h_flex()
+                    .w_full()
+                    .gap_4()
+                    .child(xy)
+                    .child(size)
+                    .into_any_element()
+            };
 
             v_flex()
                 .gap_3()
@@ -742,7 +759,8 @@ impl Render for AppView {
                                     IconName::Star
                                 })
                                 .label(topmost_label)
-                                .primary()
+                                .when(is_topmost, |button| button.success())
+                                .when(!is_topmost, |button| button.warning())
                                 .w_full()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.toggle_topmost(window, cx);
@@ -770,38 +788,7 @@ impl Render for AppView {
                                         .child("位置与尺寸"),
                                 ),
                         )
-                        .child(
-                            h_flex()
-                                .gap_3()
-                                .child(Self::number_field(
-                                    "X",
-                                    &self.x_input,
-                                    foreground,
-                                    muted,
-                                    border,
-                                ))
-                                .child(Self::number_field(
-                                    "Y",
-                                    &self.y_input,
-                                    foreground,
-                                    muted,
-                                    border,
-                                ))
-                                .child(Self::number_field(
-                                    "宽度",
-                                    &self.width_input,
-                                    foreground,
-                                    muted,
-                                    border,
-                                ))
-                                .child(Self::number_field(
-                                    "高度",
-                                    &self.height_input,
-                                    foreground,
-                                    muted,
-                                    border,
-                                )),
-                        )
+                        .child(fields)
                         .child(
                             Button::new("apply-bounds")
                                 .icon(IconName::Check)
@@ -915,10 +902,18 @@ impl Render for AppView {
                 .py_3()
                 .child(
                     h_flex()
-                        .items_center()
+                        .items_start()
                         .gap_2()
-                        .child(Icon::new(icon).small().text_color(color))
-                        .child(div().text_sm().text_color(color).child(message)),
+                        .child(Icon::new(icon).small().flex_shrink_0().text_color(color))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .whitespace_normal()
+                                .text_sm()
+                                .text_color(color)
+                                .child(message),
+                        ),
                 )
         } else {
             div()
@@ -928,6 +923,7 @@ impl Render for AppView {
                 .bg(popover.alpha(0.72))
                 .px_4()
                 .py_3()
+                .whitespace_normal()
                 .text_xs()
                 .text_color(muted)
                 .child("选择窗口后可切换置顶、编辑坐标与尺寸；列表支持按标题或进程名搜索。")
@@ -983,20 +979,6 @@ impl Render for AppView {
                         h_flex()
                             .items_center()
                             .gap_2()
-                            .child(
-                                div()
-                                    .rounded_full()
-                                    .bg(brand.alpha(0.12))
-                                    .px_3()
-                                    .py_1()
-                                    .text_xs()
-                                    .text_color(brand)
-                                    .child(format!(
-                                        "{} 个窗口 · {} 个置顶",
-                                        self.windows.len(),
-                                        topmost_count
-                                    )),
-                            )
                             .child(
                                 Button::new("theme-mode")
                                     .icon(match self.theme_mode {
@@ -1151,7 +1133,8 @@ impl Render for AppView {
                                             Input::new(&self.search)
                                                 .small()
                                                 .cleanable(true)
-                                                .aria_label("搜索窗口"),
+                                                .aria_label("搜索窗口")
+                                                .mt_2(),
                                         ),
                                 )
                                 .child(
@@ -1206,9 +1189,9 @@ fn main() {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
                     origin: point(px(80.), px(60.)),
-                    size: size(px(1040.), px(700.)),
+                    size: size(px(900.), px(660.)),
                 })),
-                window_min_size: Some(size(px(980.), px(600.))),
+                window_min_size: Some(size(px(860.), px(600.))),
                 ..TitleBar::window_options()
             };
 
