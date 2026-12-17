@@ -29,34 +29,6 @@ use gpui_kit::WindowControlArea;
 
 const BUILTIN_PRESETS: [(i32, i32); 4] = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080)];
 
-fn presets_path() -> PathBuf {
-    let root = std::env::var("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."));
-    root.join("TopWindow").join("presets.txt")
-}
-
-fn load_custom_presets() -> Vec<(i32, i32)> {
-    let Ok(text) = std::fs::read_to_string(presets_path()) else {
-        return Vec::new();
-    };
-    text.lines()
-        .filter_map(|line| {
-            let (width, height) = line.trim().split_once('x')?;
-            let width = width.parse::<i32>().ok()?;
-            let height = height.parse::<i32>().ok()?;
-            (width > 0 && height > 0).then_some((width, height))
-        })
-        .collect()
-}
-
-#[derive(Clone, Copy)]
-enum NoticeKind {
-    Success,
-    Error,
-    Info,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AppTheme {
     Auto,
@@ -65,6 +37,22 @@ enum AppTheme {
 }
 
 impl AppTheme {
+    fn from_name(name: &str) -> Self {
+        match name {
+            "dark" => Self::Dark,
+            "light" => Self::Light,
+            _ => Self::Auto,
+        }
+    }
+
+    fn as_name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Auto => "跟随系统",
@@ -72,6 +60,82 @@ impl AppTheme {
             Self::Dark => "暗色主题",
         }
     }
+}
+
+struct AppConfig {
+    theme: AppTheme,
+    presets: Vec<String>,
+}
+
+fn config_dir() -> PathBuf {
+    let root = std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."));
+    root.join("TopWindow")
+}
+
+fn config_path() -> PathBuf {
+    config_dir().join("config.toml")
+}
+
+fn parse_presets(presets: &[String]) -> Vec<(i32, i32)> {
+    presets
+        .iter()
+        .filter_map(|entry| {
+            let (width, height) = entry.trim().split_once('x')?;
+            let width = width.parse::<i32>().ok()?;
+            let height = height.parse::<i32>().ok()?;
+            (width > 0 && height > 0).then_some((width, height))
+        })
+        .collect()
+}
+
+fn unquote(value: &str) -> &str {
+    value.trim().trim_matches('"').trim_matches('\'')
+}
+
+fn load_config() -> AppConfig {
+    let mut theme = AppTheme::Auto;
+    let mut presets = Vec::new();
+    if let Ok(text) = std::fs::read_to_string(config_path()) {
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            match key.trim() {
+                "theme" => theme = AppTheme::from_name(unquote(value)),
+                "presets" => {
+                    presets = value
+                        .trim()
+                        .trim_start_matches('[')
+                        .trim_end_matches(']')
+                        .split(',')
+                        .map(unquote)
+                        .filter(|entry| !entry.is_empty())
+                        .map(str::to_string)
+                        .collect();
+                }
+                _ => {}
+            }
+        }
+    }
+    AppConfig { theme, presets }
+}
+
+fn format_config(theme: AppTheme, presets: &[(i32, i32)]) -> String {
+    let entries = presets
+        .iter()
+        .map(|(width, height)| format!("\"{width}x{height}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("theme = \"{}\"\npresets = [{entries}]\n", theme.as_name())
+}
+
+#[derive(Clone, Copy)]
+enum NoticeKind {
+    Success,
+    Error,
+    Info,
 }
 
 struct AppView {
@@ -120,10 +184,11 @@ impl AppView {
 
         let windows = list_windows();
         let selected_hwnd = windows.first().map(|window| window.hwnd);
+        let config = load_config();
         let mut this = Self {
             windows,
-            custom_presets: load_custom_presets(),
-            theme_mode: AppTheme::Auto,
+            custom_presets: parse_presets(&config.presets),
+            theme_mode: config.theme,
             selected_hwnd,
             search,
             x_input,
@@ -174,6 +239,7 @@ impl AppView {
     fn set_theme(&mut self, mode: AppTheme, window: &mut Window, cx: &mut Context<Self>) {
         self.theme_mode = mode;
         self.apply_theme(window, cx);
+        self.save_config();
     }
 
     fn selected_window(&self, cx: &App) -> Option<&WindowInfo> {
@@ -396,17 +462,12 @@ impl AppView {
         }
     }
 
-    fn save_custom_presets(&self) {
-        let path = presets_path();
+    fn save_config(&self) {
+        let path = config_path();
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let text = self
-            .custom_presets
-            .iter()
-            .map(|(width, height)| format!("{width}x{height}"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let text = format_config(self.theme_mode, &self.custom_presets);
         let _ = std::fs::write(path, text);
     }
 
@@ -436,7 +497,7 @@ impl AppView {
             return;
         }
         self.custom_presets.push((width, height));
-        self.save_custom_presets();
+        self.save_config();
         self.set_notice(
             NoticeKind::Success,
             format!("已添加自定义尺寸 {width} × {height}"),
@@ -446,7 +507,7 @@ impl AppView {
 
     fn remove_preset(&mut self, preset: (i32, i32), cx: &mut Context<Self>) {
         self.custom_presets.retain(|item| *item != preset);
-        self.save_custom_presets();
+        self.save_config();
         self.set_notice(
             NoticeKind::Info,
             format!("已删除自定义尺寸 {} × {}", preset.0, preset.1),
@@ -759,8 +820,9 @@ impl Render for AppView {
                                     IconName::Star
                                 })
                                 .label(topmost_label)
+                                .outline()
                                 .when(is_topmost, |button| button.success())
-                                .when(!is_topmost, |button| button.warning())
+                                .mt_3()
                                 .w_full()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.toggle_topmost(window, cx);
@@ -1191,7 +1253,7 @@ fn main() {
                     origin: point(px(80.), px(60.)),
                     size: size(px(900.), px(660.)),
                 })),
-                window_min_size: Some(size(px(860.), px(600.))),
+                window_min_size: Some(size(px(800.), px(600.))),
                 ..TitleBar::window_options()
             };
 
