@@ -20,6 +20,7 @@ use gpui_kit::component::{
     h_flex,
     input::{Input, InputEvent, InputState, NumberInput},
     scroll::ScrollableElement as _,
+    tooltip::Tooltip,
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -511,11 +512,15 @@ impl Render for AppView {
                 let hwnd = window.hwnd;
                 let is_selected = selected_hwnd == Some(hwnd);
                 let title = window.title.clone();
+                let title_tip = title.clone();
                 let process = window.process.clone();
+                let detail_tip = format!("{process}  ·  HWND 0x{hwnd:X}");
+                let detail_tip_row = detail_tip.clone();
                 let geometry = format!(
                     "{} × {}  ·  X {}  Y {}",
                     window.width, window.height, window.x, window.y
                 );
+                let geometry_tip = geometry.clone();
                 let is_topmost = window.topmost;
                 let is_foreground = window.foreground;
 
@@ -548,6 +553,13 @@ impl Render for AppView {
                             .gap_2()
                             .child(
                                 div()
+                                    .id(format!("window-title-{hwnd}"))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .tooltip(move |window, cx| {
+                                        Tooltip::new(title_tip.clone()).build(window, cx)
+                                    })
                                     .text_sm()
                                     .font_medium()
                                     .text_color(if is_selected {
@@ -559,6 +571,7 @@ impl Render for AppView {
                             )
                             .child(
                                 h_flex()
+                                    .flex_shrink_0()
                                     .gap_1()
                                     .when(is_foreground, |this| {
                                         this.child(
@@ -588,11 +601,28 @@ impl Render for AppView {
                     )
                     .child(
                         div()
+                            .id(format!("window-detail-{hwnd}"))
+                            .w_full()
+                            .truncate()
+                            .tooltip(move |window, cx| {
+                                Tooltip::new(detail_tip_row.clone()).build(window, cx)
+                            })
                             .text_xs()
                             .text_color(muted)
-                            .child(format!("{process}  ·  HWND 0x{hwnd:X}")),
+                            .child(detail_tip),
                     )
-                    .child(div().text_xs().text_color(muted).child(geometry))
+                    .child(
+                        div()
+                            .id(format!("window-geometry-{hwnd}"))
+                            .w_full()
+                            .truncate()
+                            .tooltip(move |window, cx| {
+                                Tooltip::new(geometry_tip.clone()).build(window, cx)
+                            })
+                            .text_xs()
+                            .text_color(muted)
+                            .child(geometry),
+                    )
             })
             .collect::<Vec<_>>();
         let rows_empty = window_rows.is_empty();
@@ -611,8 +641,11 @@ impl Render for AppView {
             };
             let status_color = if is_topmost { success } else { muted };
             let title = window.title.clone();
+            let title_tip = title.clone();
             let process = window.process.clone();
             let hwnd = window.hwnd;
+            let detail_tip = format!("{process}  ·  HWND 0x{hwnd:X}");
+            let detail_tip_panel = detail_tip.clone();
 
             v_flex()
                 .gap_3()
@@ -631,6 +664,7 @@ impl Render for AppView {
                                 .gap_4()
                                 .child(
                                     v_flex()
+                                        .min_w_0()
                                         .gap_1()
                                         .child(
                                             h_flex()
@@ -639,10 +673,19 @@ impl Render for AppView {
                                                 .child(
                                                     Icon::new(IconName::WindowMaximize)
                                                         .small()
+                                                        .flex_shrink_0()
                                                         .text_color(brand),
                                                 )
                                                 .child(
                                                     div()
+                                                        .id("detail-title")
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .truncate()
+                                                        .tooltip(move |window, cx| {
+                                                            Tooltip::new(title_tip.clone())
+                                                                .build(window, cx)
+                                                        })
                                                         .text_lg()
                                                         .font_medium()
                                                         .text_color(foreground)
@@ -651,13 +694,21 @@ impl Render for AppView {
                                         )
                                         .child(
                                             div()
+                                                .id("detail-hwnd")
+                                                .w_full()
+                                                .truncate()
+                                                .tooltip(move |window, cx| {
+                                                    Tooltip::new(detail_tip_panel.clone())
+                                                        .build(window, cx)
+                                                })
                                                 .text_xs()
                                                 .text_color(muted)
-                                                .child(format!("{process}  ·  HWND 0x{hwnd:X}")),
+                                                .child(detail_tip),
                                         ),
                                 )
                                 .child(
                                     div()
+                                        .flex_shrink_0()
                                         .rounded_full()
                                         .bg(status_color.alpha(0.14))
                                         .px_3()
@@ -1043,7 +1094,7 @@ impl Render for AppView {
                                         .flex_1()
                                         .min_h_0()
                                         .gap_2()
-                                        .overflow_y_scrollbar()
+                                        .pr_3().overflow_y_scrollbar()
                                         .children(window_rows)
                                         .when(rows_empty, |this| {
                                             this.child(
@@ -1072,7 +1123,7 @@ impl Render for AppView {
                                 .min_w_0()
                                 .h_full()
                                 .gap_4()
-                                .overflow_y_scrollbar()
+                                .pr_3().overflow_y_scrollbar()
                                 .child(details)
                                 .child(notice_element),
                         ),
