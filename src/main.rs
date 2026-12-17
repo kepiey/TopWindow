@@ -19,6 +19,7 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Input, InputEvent, InputState, NumberInput},
+    link::Link,
     scroll::ScrollableElement as _,
     tooltip::Tooltip,
     v_flex,
@@ -747,6 +748,7 @@ impl Render for AppView {
                         .rounded(px(12.))
                         .border_1()
                         .border_color(border)
+                        .shadow_xs()
                         .bg(popover)
                         .p_4()
                         .gap_3()
@@ -834,6 +836,7 @@ impl Render for AppView {
                         .rounded(px(12.))
                         .border_1()
                         .border_color(border)
+                        .shadow_xs()
                         .bg(popover)
                         .p_4()
                         .gap_3()
@@ -868,6 +871,7 @@ impl Render for AppView {
                         .rounded(px(12.))
                         .border_1()
                         .border_color(border)
+                        .shadow_xs()
                         .bg(popover)
                         .p_4()
                         .gap_3()
@@ -990,6 +994,25 @@ impl Render for AppView {
                 .text_color(muted)
                 .child("选择窗口后可切换置顶、编辑坐标与尺寸；列表支持按标题或进程名搜索。")
         };
+
+        let footer = h_flex()
+            .w_full()
+            .items_center()
+            .justify_between()
+            .px_1()
+            .pt_1()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!("TopWindow v{}", env!("CARGO_PKG_VERSION"))),
+            )
+            .child(
+                Link::new("footer-homepage")
+                    .href("https://kepiey.com")
+                    .text_xs()
+                    .child("kepiey.com"),
+            );
 
         v_flex()
             .id("app-root")
@@ -1118,6 +1141,7 @@ impl Render for AppView {
                                         .rounded(px(12.))
                                         .border_1()
                                         .border_color(border)
+                                        .shadow_xs()
                                         .bg(popover)
                                         .p_4()
                                         .gap_3()
@@ -1233,9 +1257,16 @@ impl Render for AppView {
                                 .min_w_0()
                                 .h_full()
                                 .gap_4()
-                                .pr_3().overflow_y_scrollbar()
-                                .child(details)
-                                .child(notice_element),
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_h_0()
+                                        .gap_4()
+                                        .pr_3().overflow_y_scrollbar()
+                                        .child(details)
+                                        .child(notice_element),
+                                )
+                                .child(footer),
                         ),
                 ),
             )

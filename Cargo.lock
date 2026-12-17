@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "TopWindow"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "gpui-kit",
  "windows-sys 0.101.0",
