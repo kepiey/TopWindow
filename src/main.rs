@@ -25,6 +25,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use gpui_kit::WindowControlArea;
 
 const BUILTIN_PRESETS: [(i32, i32); 4] = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080)];
 
@@ -150,16 +151,30 @@ impl AppView {
             AppTheme::Dark => ThemeMode::Dark,
         };
         Theme::change(mode, Some(window), cx);
+        cx.notify();
     }
 
     fn cycle_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.theme_mode = match self.theme_mode {
-            AppTheme::Auto => AppTheme::Light,
-            AppTheme::Light => AppTheme::Dark,
-            AppTheme::Dark => AppTheme::Auto,
+        let is_dark = match self.theme_mode {
+            AppTheme::Auto => ThemeMode::from(window.appearance()).is_dark(),
+            AppTheme::Light => false,
+            AppTheme::Dark => true,
         };
+        self.set_theme(
+            if is_dark {
+                AppTheme::Light
+            } else {
+                AppTheme::Dark
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn set_theme(&mut self, mode: AppTheme, window: &mut Window, cx: &mut Context<Self>) {
+        self.theme_mode = mode;
         self.apply_theme(window, cx);
-        self.set_notice(NoticeKind::Info, format!("主题：{}", self.theme_mode.label()), cx);
+        self.set_notice(NoticeKind::Info, format!("主题：{}", mode.label()), cx);
     }
 
     fn selected_window(&self, cx: &App) -> Option<&WindowInfo> {
@@ -924,90 +939,131 @@ impl Render for AppView {
             .bg(background)
             .text_color(foreground)
             .child(
-                TitleBar::new().px_3().child(
-                    h_flex()
-                        .flex_1()
-                        .items_center()
-                        .justify_between()
-                        .gap_3()
-                        .child(
-                            h_flex()
-                                .items_center()
-                                .gap_3()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(px(28.))
-                                        .rounded(px(8.))
-                                        .bg(brand.alpha(0.18))
-                                        .child(
-                                            svg()
-                                                .data(include_bytes!("../assets/logo-mark.svg"))
-                                                .size(px(22.))
-                                                .text_color(brand)
-                                                .id("app-logo"),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_medium()
-                                        .text_color(foreground)
-                                        .child("TopWindow"),
-                                ),
-                        )
-                        .child(
-                            h_flex()
-                                .items_center()
-                                .gap_3()
-                                .child(
-                                    div()
-                                        .rounded_full()
-                                        .bg(brand.alpha(0.12))
-                                        .px_3()
-                                        .py_1()
-                                        .text_xs()
-                                        .text_color(brand)
-                                        .child(format!(
-                                            "{} 个窗口 · {} 个置顶",
-                                            self.windows.len(),
-                                            topmost_count
-                                        )),
-                                )
-                                .child(
-                                    Button::new("theme-mode")
-                                        .icon(match self.theme_mode {
-                                            AppTheme::Auto => IconName::Palette,
-                                            AppTheme::Light => IconName::Sun,
-                                            AppTheme::Dark => IconName::Moon,
-                                        })
-                                        .compact()
-                                        .tooltip(format!(
-                                            "主题：{}（点击切换）",
-                                            self.theme_mode.label()
-                                        ))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.cycle_theme(window, cx);
-                                        })),
-                                )
-                                .child(
-                                    Button::new("refresh-windows")
-                                        .icon(IconName::RefreshCw)
-                                        .compact()
-                                        .tooltip("刷新窗口列表")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.refresh(window, cx);
-                                            this.set_notice(
-                                                NoticeKind::Info,
-                                                "窗口列表已刷新".to_string(),
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ),
-                ),
+                h_flex()
+                    .h(px(36.))
+                    .w_full()
+                    .flex_shrink_0()
+                    .items_center()
+                    .justify_between()
+                    .px_3()
+                    .border_b_1()
+                    .border_color(border)
+                    .bg(popover)
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .items_center()
+                            .gap_3()
+                            .window_control_area(WindowControlArea::Drag)
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .size(px(28.))
+                                    .rounded(px(8.))
+                                    .bg(brand.alpha(0.18))
+                                    .child(
+                                        svg()
+                                            .data(include_bytes!("../assets/logo-mark.svg"))
+                                            .size(px(22.))
+                                            .text_color(brand)
+                                            .id("app-logo"),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_medium()
+                                    .text_color(foreground)
+                                    .child("TopWindow"),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .rounded_full()
+                                    .bg(brand.alpha(0.12))
+                                    .px_3()
+                                    .py_1()
+                                    .text_xs()
+                                    .text_color(brand)
+                                    .child(format!(
+                                        "{} 个窗口 · {} 个置顶",
+                                        self.windows.len(),
+                                        topmost_count
+                                    )),
+                            )
+                            .child(
+                                Button::new("theme-mode")
+                                    .icon(match self.theme_mode {
+                                        AppTheme::Auto => IconName::Palette,
+                                        AppTheme::Light => IconName::Sun,
+                                        AppTheme::Dark => IconName::Moon,
+                                    })
+                                    .label(self.theme_mode.label())
+                                    .compact()
+                                    .tooltip(format!(
+                                        "主题：{}（点击切换明暗）",
+                                        self.theme_mode.label()
+                                    ))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.cycle_theme(window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("refresh-windows")
+                                    .icon(IconName::RefreshCw)
+                                    .compact()
+                                    .tooltip("刷新窗口列表")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.refresh(window, cx);
+                                        this.set_notice(
+                                            NoticeKind::Info,
+                                            "窗口列表已刷新".to_string(),
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .child(
+                                Button::new("window-minimize")
+                                    .icon(IconName::Minus)
+                                    .compact()
+                                    .tooltip("最小化")
+                                    .on_click(cx.listener(|_, _, window, _| {
+                                        window.minimize_window();
+                                    })),
+                            )
+                            .child(
+                                Button::new("window-zoom")
+                                    .icon(if window.is_maximized() {
+                                        IconName::Copy
+                                    } else {
+                                        IconName::Square
+                                    })
+                                    .compact()
+                                    .tooltip(if window.is_maximized() {
+                                        "还原"
+                                    } else {
+                                        "最大化"
+                                    })
+                                    .on_click(cx.listener(|_, _, window, _| {
+                                        window.zoom_window();
+                                    })),
+                            )
+                            .child(
+                                Button::new("window-close")
+                                    .icon(IconName::Close)
+                                    .compact()
+                                    .tooltip("关闭")
+                                    .on_click(cx.listener(|_, _, window, _| {
+                                        window.remove_window();
+                                    })),
+                            ),
+                    ),
             )
             .child(
                 div().flex_1().min_h_0().p_4().child(
@@ -1087,6 +1143,53 @@ impl Render for AppView {
                                                 .small()
                                                 .cleanable(true)
                                                 .aria_label("搜索窗口"),
+                                        )
+                                        .child(
+                                            h_flex()
+                                                .items_center()
+                                                .gap_1()
+                                                .child(
+                                                    div()
+                                                        .text_xs()
+                                                        .text_color(muted)
+                                                        .child("外观"),
+                                                )
+                                                .child(
+                                                    Button::new("theme-auto")
+                                                        .label("跟随系统")
+                                                        .compact()
+                                                        .when(
+                                                            self.theme_mode == AppTheme::Auto,
+                                                            |button| button.primary(),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, window, cx| {
+                                                            this.set_theme(AppTheme::Auto, window, cx);
+                                                        })),
+                                                )
+                                                .child(
+                                                    Button::new("theme-light")
+                                                        .label("亮色")
+                                                        .compact()
+                                                        .when(
+                                                            self.theme_mode == AppTheme::Light,
+                                                            |button| button.primary(),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, window, cx| {
+                                                            this.set_theme(AppTheme::Light, window, cx);
+                                                        })),
+                                                )
+                                                .child(
+                                                    Button::new("theme-dark")
+                                                        .label("暗色")
+                                                        .compact()
+                                                        .when(
+                                                            self.theme_mode == AppTheme::Dark,
+                                                            |button| button.primary(),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, window, cx| {
+                                                            this.set_theme(AppTheme::Dark, window, cx);
+                                                        })),
+                                                ),
                                         ),
                                 )
                                 .child(
