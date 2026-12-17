@@ -1062,6 +1062,7 @@ impl Render for AppView {
                     )
                     .child(
                         h_flex()
+                            .h_full()
                             .items_center()
                             .gap_2()
                             .child(
