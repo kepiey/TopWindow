@@ -1015,20 +1015,6 @@ impl Render for AppView {
                                     })),
                             )
                             .child(
-                                Button::new("refresh-windows")
-                                    .icon(IconName::RefreshCw)
-                                    .compact()
-                                    .tooltip("刷新窗口列表")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.refresh(window, cx);
-                                        this.set_notice(
-                                            NoticeKind::Info,
-                                            "窗口列表已刷新".to_string(),
-                                            cx,
-                                        );
-                                    })),
-                            )
-                            .child(
                                 Button::new("window-minimize")
                                     .icon(IconName::Minus)
                                     .compact()
@@ -1117,6 +1103,23 @@ impl Render for AppView {
                                                                 .child(format!("{} 项", visible_count)),
                                                         )
                                                         .child(
+                                                            Button::new("refresh-windows")
+                                                                .icon(IconName::RefreshCw)
+                                                                .compact()
+                                                                .tooltip("刷新窗口列表")
+                                                                .on_click(cx.listener(
+                                                                    |this, _, window, cx| {
+                                                                        this.refresh(window, cx);
+                                                                        this.set_notice(
+                                                                            NoticeKind::Info,
+                                                                            "窗口列表已刷新"
+                                                                                .to_string(),
+                                                                            cx,
+                                                                        );
+                                                                    },
+                                                                )),
+                                                        )
+                                                        .child(
                                                             Button::new("pick-window")
                                                                 .icon(IconName::Eye)
                                                                 .label(if self.picking {
@@ -1143,53 +1146,6 @@ impl Render for AppView {
                                                 .small()
                                                 .cleanable(true)
                                                 .aria_label("搜索窗口"),
-                                        )
-                                        .child(
-                                            h_flex()
-                                                .items_center()
-                                                .gap_1()
-                                                .child(
-                                                    div()
-                                                        .text_xs()
-                                                        .text_color(muted)
-                                                        .child("外观"),
-                                                )
-                                                .child(
-                                                    Button::new("theme-auto")
-                                                        .label("跟随系统")
-                                                        .compact()
-                                                        .when(
-                                                            self.theme_mode == AppTheme::Auto,
-                                                            |button| button.primary(),
-                                                        )
-                                                        .on_click(cx.listener(|this, _, window, cx| {
-                                                            this.set_theme(AppTheme::Auto, window, cx);
-                                                        })),
-                                                )
-                                                .child(
-                                                    Button::new("theme-light")
-                                                        .label("亮色")
-                                                        .compact()
-                                                        .when(
-                                                            self.theme_mode == AppTheme::Light,
-                                                            |button| button.primary(),
-                                                        )
-                                                        .on_click(cx.listener(|this, _, window, cx| {
-                                                            this.set_theme(AppTheme::Light, window, cx);
-                                                        })),
-                                                )
-                                                .child(
-                                                    Button::new("theme-dark")
-                                                        .label("暗色")
-                                                        .compact()
-                                                        .when(
-                                                            self.theme_mode == AppTheme::Dark,
-                                                            |button| button.primary(),
-                                                        )
-                                                        .on_click(cx.listener(|this, _, window, cx| {
-                                                            this.set_theme(AppTheme::Dark, window, cx);
-                                                        })),
-                                                ),
                                         ),
                                 )
                                 .child(
