@@ -1015,39 +1015,45 @@ impl Render for AppView {
                                     })),
                             )
                             .child(
-                                Button::new("window-minimize")
-                                    .icon(IconName::Minus)
-                                    .compact()
-                                    .tooltip("最小化")
-                                    .on_click(cx.listener(|_, _, window, _| {
-                                        window.minimize_window();
-                                    })),
+                                div()
+                                    .id("window-minimize")
+                                    .w(px(35.))
+                                    .h_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .window_control_area(WindowControlArea::Min)
+                                    .hover(|style| style.bg(border.alpha(0.5)))
+                                    .child(Icon::new(IconName::Minus).small()),
                             )
                             .child(
-                                Button::new("window-zoom")
-                                    .icon(if window.is_maximized() {
+                                div()
+                                    .id("window-zoom")
+                                    .w(px(35.))
+                                    .h_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .window_control_area(WindowControlArea::Max)
+                                    .hover(|style| style.bg(border.alpha(0.5)))
+                                    .child(Icon::new(if window.is_maximized() {
                                         IconName::Copy
                                     } else {
                                         IconName::Square
                                     })
-                                    .compact()
-                                    .tooltip(if window.is_maximized() {
-                                        "还原"
-                                    } else {
-                                        "最大化"
-                                    })
-                                    .on_click(cx.listener(|_, _, window, _| {
-                                        window.zoom_window();
-                                    })),
+                                    .small()),
                             )
                             .child(
-                                Button::new("window-close")
-                                    .icon(IconName::Close)
-                                    .compact()
-                                    .tooltip("关闭")
-                                    .on_click(cx.listener(|_, _, window, _| {
-                                        window.remove_window();
-                                    })),
+                                div()
+                                    .id("window-close")
+                                    .w(px(35.))
+                                    .h_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .window_control_area(WindowControlArea::Close)
+                                    .hover(|style| style.bg(danger.alpha(0.7)))
+                                    .child(Icon::new(IconName::Close).small()),
                             ),
                     ),
             )
