@@ -3,20 +3,22 @@ use std::io;
 use std::path::Path;
 
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, SetActiveWindow};
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    AttachThreadInput, GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW,
-    GetWindowRect,
-    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IDC_CROSS, LoadCursorW,
-    SetCursor, WindowFromPoint,
+    BringWindowToTop, CopyImage, DestroyCursor, EnumWindows, GA_ROOT, GetAncestor, GetCursorPos,
+    GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, HCURSOR, IDC_ARROW, IDC_CROSS, IMAGE_CURSOR, LoadCursorW,
+    LR_COPYRETURNORG, OCR_NORMAL, SetSystemCursor, SW_SHOW, WindowFromPoint,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsWindowVisible, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, WS_EX_TOPMOST,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow,
+    WS_EX_TOPMOST,
 };
 use windows_sys::core::PWSTR;
 
@@ -243,9 +245,78 @@ pub fn is_key_down(key: u16) -> bool {
     unsafe { (GetAsyncKeyState(key as i32) as u16) & 0x8000 != 0 }
 }
 
-pub fn set_cross_cursor() {
+pub fn enable_global_crosshair() -> Option<usize> {
     unsafe {
-        SetCursor(LoadCursorW(std::ptr::null_mut(), IDC_CROSS));
+        let cross = CopyImage(
+            LoadCursorW(std::ptr::null_mut(), IDC_CROSS) as HANDLE,
+            IMAGE_CURSOR,
+            0,
+            0,
+            LR_COPYRETURNORG,
+        ) as HCURSOR;
+        if cross.is_null() {
+            return None;
+        }
+        let original = CopyImage(
+            LoadCursorW(std::ptr::null_mut(), IDC_ARROW) as HANDLE,
+            IMAGE_CURSOR,
+            0,
+            0,
+            LR_COPYRETURNORG,
+        ) as HCURSOR;
+        if original.is_null() {
+            DestroyCursor(cross);
+            return None;
+        }
+        if SetSystemCursor(cross, OCR_NORMAL) == 0 {
+            DestroyCursor(cross);
+            DestroyCursor(original);
+            return None;
+        }
+        Some(original as usize)
+    }
+}
+
+pub fn restore_global_crosshair(original: usize) {
+    let original = original as HCURSOR;
+    unsafe {
+        if SetSystemCursor(original, OCR_NORMAL) == 0 {
+            DestroyCursor(original);
+        }
+    }
+}
+
+pub fn current_process_foreground_window() -> Option<usize> {
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_null() {
+        return None;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+    (pid == unsafe { GetCurrentProcessId() }).then_some(hwnd as usize)
+}
+
+pub fn focus_window(hwnd: usize) {
+    unsafe {
+        let foreground = GetForegroundWindow();
+        let foreground_thread = if foreground.is_null() {
+            0
+        } else {
+            GetWindowThreadProcessId(foreground, std::ptr::null_mut())
+        };
+        let current_thread = GetCurrentThreadId();
+        let attached = foreground_thread != 0
+            && foreground_thread != current_thread
+            && AttachThreadInput(current_thread, foreground_thread, 1) != 0;
+
+        ShowWindow(hwnd as HWND, SW_SHOW);
+        BringWindowToTop(hwnd as HWND);
+        SetForegroundWindow(hwnd as HWND);
+        SetActiveWindow(hwnd as HWND);
+
+        if attached {
+            AttachThreadInput(current_thread, foreground_thread, 0);
+        }
     }
 }
 

@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use windows::{
-    WindowInfo, is_key_down, list_windows, pick_window_at_cursor, set_bounds, set_cross_cursor,
+    WindowInfo, current_process_foreground_window, enable_global_crosshair, focus_window,
+    is_key_down, list_windows, pick_window_at_cursor, restore_global_crosshair, set_bounds,
     set_topmost,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LBUTTON};
@@ -85,6 +86,8 @@ struct AppView {
     picking: bool,
     pick_started: Option<Instant>,
     pick_mouse_down: bool,
+    pick_owner_hwnd: Option<usize>,
+    pick_cursor_backup: Option<usize>,
     _search_subscription: Subscription,
     _appearance_subscription: Option<Subscription>,
 }
@@ -129,6 +132,8 @@ impl AppView {
             picking: false,
             pick_started: None,
             pick_mouse_down: false,
+            pick_owner_hwnd: None,
+            pick_cursor_backup: None,
             _search_subscription: search_subscription,
             _appearance_subscription: None,
         };
@@ -332,6 +337,8 @@ impl AppView {
         self.picking = true;
         self.pick_started = Some(Instant::now());
         self.pick_mouse_down = false;
+        self.pick_owner_hwnd = current_process_foreground_window();
+        self.pick_cursor_backup = enable_global_crosshair();
         self.set_notice(NoticeKind::Info, "拾取中：点击目标窗口，Esc 取消", cx);
     }
 
@@ -353,6 +360,12 @@ impl AppView {
 
     fn finish_picking(&mut self, hwnd: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         self.picking = false;
+        if let Some(cursor) = self.pick_cursor_backup.take() {
+            restore_global_crosshair(cursor);
+        }
+        if let Some(owner) = self.pick_owner_hwnd.take() {
+            focus_window(owner);
+        }
         match hwnd {
             Some(hwnd) => {
                 self.refresh(window, cx);
@@ -457,7 +470,6 @@ impl AppView {
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.picking {
-            set_cross_cursor();
             let down = is_key_down(VK_LBUTTON);
             let armed = self
                 .pick_started
