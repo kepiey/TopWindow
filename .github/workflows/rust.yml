@@ -8,6 +8,9 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -17,9 +20,11 @@ jobs:
         include:
           - target: x86_64-pc-windows-gnullvm
             name: x64
+            windres: x86_64-w64-mingw32-windres
             rustflags: "-C target-cpu=sandybridge -C target-feature=+crt-static -C link-arg=-static -C link-arg=-Wno-unused-command-line-argument"
           - target: aarch64-pc-windows-gnullvm
             name: arm64
+            windres: aarch64-w64-mingw32-windres
             rustflags: "-C target-cpu=cortex-a76 -C target-feature=+crt-static -C link-arg=-static -C link-arg=-Wno-unused-command-line-argument"
 
     steps:
@@ -43,9 +48,22 @@ jobs:
       run: cargo build --release --target ${{ matrix.target }} --verbose
       env:
         RUSTFLAGS: ${{ matrix.rustflags }}
+        WINDRES: ${{ matrix.windres }}
+
+    - name: Rename binary
+      shell: pwsh
+      run: Copy-Item "target/${{ matrix.target }}/release/TopWindow.exe" "TopWindow-${{ matrix.name }}.exe"
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
         name: TopWindow-${{ matrix.name }}
-        path: target/${{ matrix.target }}/release/TopWindow.exe
+        path: TopWindow-${{ matrix.name }}.exe
+
+    - name: Upload to GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ github.ref_name }}
+        files: TopWindow-${{ matrix.name }}.exe
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
