@@ -21,7 +21,7 @@ jobs:
           - target: x86_64-pc-windows-gnullvm
             name: x64
             windres: x86_64-w64-mingw32-windres
-            rustflags: "-C target-cpu=sandybridge -C target-feature=+crt-static -C link-arg=-static -C link-arg=-Wno-unused-command-line-argument"
+            rustflags: "-C target-cpu=x86-64-v2 -C target-feature=+crt-static -C link-arg=-static -C link-arg=-Wno-unused-command-line-argument"
           - target: aarch64-pc-windows-gnullvm
             name: arm64
             windres: aarch64-w64-mingw32-windres
