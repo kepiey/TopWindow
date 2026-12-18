@@ -25,6 +25,17 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Install llvm-mingw
+      shell: pwsh
+      run: |
+        $version = "20261215"
+        $archive = "llvm-mingw-$version-ucrt-x86_64.zip"
+        Invoke-WebRequest -Uri "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$archive" -OutFile $archive
+        Expand-Archive -Path $archive -DestinationPath "C:\llvm-mingw"
+        $bin = (Get-ChildItem -Path "C:\llvm-mingw" -Recurse -Filter "x86_64-w64-mingw32-clang.exe" | Select-Object -First 1).Directory.FullName
+        if (-not $bin) { throw "llvm-mingw clang not found" }
+        $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
     - name: Install Rust target
       run: rustup target add ${{ matrix.target }}
 
