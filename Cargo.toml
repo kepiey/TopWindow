@@ -9,6 +9,13 @@ gpui-kit = "0.13"
 [build-dependencies]
 winresource = "0.1"
 
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
